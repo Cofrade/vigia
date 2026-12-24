@@ -1,3 +1,5 @@
+<img src="docs/cabecera.webp" width="100%" alt="Un cielo de noche dibujado con letras, con una constelación en forma de ojo. Cada servicio es una estrella. La de Pagos se pone roja, cae como una estrella fugaz y al final vuelve a su sitio.">
+
 # Vigía
 
 [![Pruebas](https://github.com/Cofrade/vigia/actions/workflows/pruebas.yml/badge.svg)](https://github.com/Cofrade/vigia/actions/workflows/pruebas.yml)
