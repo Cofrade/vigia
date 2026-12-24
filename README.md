@@ -65,7 +65,7 @@ flowchart LR
 
 ## Decisiones
 
-- **Un aviso no se pierde aunque se apague todo.** Se guarda en la misma transacción que la caída y se envía después, con reintentos cada vez más espaciados. Lo probé matando el proceso con el webhook apagado: al volver, llegaron todos y en orden. A cambio, uno puede llegar repetido, por eso cada aviso lleva un `id`.
+- **Un aviso no se pierde porque se cierre el programa.** Se guarda en la misma transacción que la caída y se envía después, con reintentos cada vez más espaciados. Lo probé matando el proceso con el webhook apagado: al volver, llegaron todos y en orden. A cambio, uno puede llegar repetido, por eso cada aviso lleva un `id`.
 - **La cola tiene tope.** El planificador solo toma los chequeos que caben. Si los servicios van lentos, los chequeos se retrasan en vez de llenar la memoria.
 - **Se pueden arrancar varias copias.** Cada una toma monitores distintos con `FOR UPDATE SKIP LOCKED`, y un índice único impide que haya dos caídas abiertas del mismo servicio.
 - **El tiempo máximo es para la petición entera.** El de `httpx` es por operación: un servidor que mande un byte por segundo no lo agotaría nunca.
@@ -82,4 +82,4 @@ flowchart LR
 - Vigila desde un solo sitio: si se cae su propia conexión, dará todo por caído.
 - Solo hace peticiones `GET`, sin cabeceras propias ni contraseñas.
 - El panel no tiene acceso con usuario. Enseña las direcciones vigiladas, así que no lo publiques en internet tal cual.
-- Solo avisa por webhook, no por correo.
+- Solo avisa por webhook, no por correo. Si el webhook no responde en 10 intentos, repartidos en unos 45 minutos, deja de insistir y el panel lo enseña como pendiente.
