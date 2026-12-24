@@ -106,7 +106,7 @@ flowchart LR
 - **Se pueden arrancar varias copias.** Cada una toma monitores distintos con `FOR UPDATE SKIP LOCKED`, y un índice único impide que haya dos caídas abiertas del mismo servicio.
 - **El tiempo máximo es para la petición entera.** El de `httpx` es por operación: un servidor que mande un byte por segundo no lo agotaría nunca.
 - **Un fallo suelto no es una caída.** Hacen falta varios seguidos, pero la caída cuenta desde el primero. Si Vigía se para entre medias y se salta varios chequeos, ya no son seguidos: de ese rato no sabe nada y empieza a contar de nuevo.
-- **La disponibilidad mide tiempo caído, no chequeos fallidos.** Así no cambia si se cambia cada cuánto se comprueba. Los errores tampoco entran en el P95: un 503 instantáneo lo mejoraría.
+- **La disponibilidad mide tiempo caído, no chequeos fallidos.** Así no depende de cada cuánto se comprueba. El rato que Vigía ha estado parada no cuenta ni a favor ni en contra: de ese tiempo no sabe nada. Los errores tampoco entran en el P95: un 503 instantáneo lo mejoraría.
 - **La web no puede modificar nada.** Los servicios se definen en un archivo que se revisa en Git, así que no hace falta usuario ni contraseña para proteger un formulario que no existe.
 
 ## Pruebas
@@ -116,6 +116,7 @@ Las de Python usan un PostgreSQL y servidores HTTP reales: respuestas gota a got
 ## Límites
 
 - Vigila desde un solo sitio: si se cae su propia conexión, dará todo por caído.
+- Da por hecho que ha estado parada si un chequeo llega con más de cinco minutos de retraso. Si se baja `cada` en más de cinco minutos, o si cientos de servicios dejan de responder a la vez, la disponibilidad de las 24 horas siguientes puede no ser exacta.
 - Solo hace peticiones `GET`, sin cabeceras propias ni contraseñas.
 - El panel no tiene acceso con usuario. Enseña las direcciones vigiladas, así que no lo publiques en internet tal cual.
 - Solo avisa por webhook, no por correo. Si el webhook no responde en 10 intentos, repartidos en unos 45 minutos, deja de insistir y el panel lo enseña como pendiente.

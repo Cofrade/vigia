@@ -7,7 +7,8 @@ SELECT m.id, m.nombre, m.url,
        extract(epoch FROM m.cada)::float AS cada,
        ultimo.fecha AS ultimo_chequeo, ultimo.latencia_ms, ultimo.ok AS ultimo_ok,
        dia.p50, dia.p95,
-       1 - tiempo.caido / nullif(tiempo.vigilado, 0) AS disponible,
+       1 - (extract(epoch FROM tiempo.caido)
+            / nullif(extract(epoch FROM tiempo.vigilado), 0))::float AS disponible,
        caida.inicio AS caido_desde, caida.motivo
 FROM monitores m
 LEFT JOIN LATERAL (
@@ -19,19 +20,28 @@ LEFT JOIN LATERAL (
            percentile_cont(0.95) WITHIN GROUP (ORDER BY latencia_ms) AS p95
     FROM chequeos WHERE monitor_id = m.id AND fecha > now() - interval '24 hours'
 ) dia ON true
--- La disponibilidad se mide en tiempo caído, no en chequeos fallidos: así no cambia si se
--- cambia cada cuánto se comprueba. Un servicio recién añadido cuenta desde que se vigila.
+-- La disponibilidad se mide en tiempo caído, no en chequeos fallidos: así no depende
+-- de cada cuánto se comprueba. Cada chequeo vale hasta el siguiente. Si ese llega con más de
+-- cinco minutos de retraso se da por hecho que Vigía estaba parada: entonces solo vale su
+-- turno, y el resto del rato no cuenta ni a favor ni en contra.
 LEFT JOIN LATERAL (
-    -- greatest() ignora los nulos: sin el CASE, un servicio sin chequeos saldría al 100 %.
-    SELECT CASE WHEN min(fecha) IS NOT NULL
-                THEN greatest(now() - interval '24 hours', min(fecha)) END AS desde
-    FROM chequeos WHERE monitor_id = m.id
-) ventana ON true
+    SELECT range_agg(tstzrange(inicio, fin)) AS ratos_caido FROM caidas
+    -- Si se corrige el reloj, un fin puede quedar antes que su inicio, y tstzrange fallaría.
+    WHERE monitor_id = m.id
+        AND coalesce(fin, now()) > greatest(inicio, now() - interval '24 hours')
+) caidas_dia ON true
 LEFT JOIN LATERAL (
-    SELECT extract(epoch FROM now() - ventana.desde)::float AS vigilado,
-           coalesce(sum(extract(epoch FROM
-               coalesce(fin, now()) - greatest(inicio, ventana.desde))), 0)::float AS caido
-    FROM caidas WHERE monitor_id = m.id AND coalesce(fin, now()) > ventana.desde
+    SELECT sum(rato) AS vigilado,
+           coalesce(sum(rato) FILTER (WHERE fecha <@ ratos_caido), '0') AS caido
+    FROM (
+        SELECT fecha, lead(fecha, 1, now()) OVER (ORDER BY fecha) - fecha AS hasta_el_siguiente
+        FROM chequeos
+        WHERE monitor_id = m.id AND fecha BETWEEN now() - interval '24 hours' AND now()
+    ) chequeo
+    CROSS JOIN LATERAL (
+        SELECT CASE WHEN hasta_el_siguiente > m.cada + interval '5 minutes' THEN m.cada
+                    ELSE hasta_el_siguiente END AS rato
+    ) vale
 ) tiempo ON true
 LEFT JOIN caidas caida ON caida.monitor_id = m.id AND caida.fin IS NULL
 WHERE m.activo
