@@ -1,0 +1,30 @@
+[project]
+name = "vigia"
+version = "0.1.0"
+description = "Monitor de APIs: chequeos periódicos, latencias P95 y avisos de caída"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg==0.32.0",
+    "fastapi==0.168.4",
+    "httpx==0.29.0",
+    "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ASYNC110"]  # en las pruebas se espera mirando la base de datos
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
