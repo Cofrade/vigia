@@ -1,0 +1,85 @@
+# Vigía
+
+[![Pruebas](https://github.com/Cofrade/vigia/actions/workflows/pruebas.yml/badge.svg)](https://github.com/Cofrade/vigia/actions/workflows/pruebas.yml)
+
+Monitor de APIs. Comprueba servicios cada pocos segundos, guarda sus latencias y avisa por webhook cuando uno se cae y cuando se recupera.
+
+![Se rompe el servicio de pagos, el panel lo marca como caído, se arregla y vuelve a funcionar](docs/demo.gif)
+
+## Cómo probarlo
+
+Solo hace falta Docker:
+
+```bash
+git clone https://github.com/Cofrade/vigia.git
+cd vigia
+docker compose up --build
+```
+
+Abre http://localhost:8080. Vienen tres servicios de mentira, con un día de datos inventados para que las gráficas no empiecen vacías. Rompe uno y mira qué pasa:
+
+```bash
+curl -X POST http://localhost:9000/romper      # tumba Pagos
+curl http://localhost:9000/avisos              # los avisos que ha recibido el webhook
+curl -X POST http://localhost:9000/arreglar    # lo levanta
+```
+
+## Vigilar tus servicios
+
+Se definen en [`vigia.toml`](vigia.toml):
+
+```toml
+[avisos]
+webhook = "https://ejemplo.es/avisos"
+
+[[monitor]]
+nombre = "Tienda"
+url = "https://tienda.ejemplo.es/salud"
+cada = 30              # segundos entre chequeos
+tiempo_max = 5         # segundos; si tarda más, es un fallo
+lento = 1500           # milisegundos; una respuesta más lenta es un fallo
+contiene = "ok"        # texto que tiene que aparecer
+fallos = 2             # fallos seguidos para darlo por caído
+```
+
+Arranca con `DEMO=false` para no cargar los datos inventados. Con `WEBHOOK_SECRETO`, cada aviso va firmado en la cabecera `X-Vigia-Firma` (HMAC-SHA256).
+
+## Cómo está hecho
+
+```mermaid
+flowchart LR
+    P[Planificador] -->|cola con tope| C[20 chequeos<br>a la vez]
+    C -->|resultado, caída y aviso<br>en una transacción| D[(PostgreSQL)]
+    D --> E[Avisador<br>con reintentos] --> W[Webhook]
+    D --> A[API<br>FastAPI] --> R[Panel<br>React]
+```
+
+| Archivo | Contenido |
+|---|---|
+| `vigia/motor.py` | Las tareas de fondo: planificar, comprobar, avisar y purgar |
+| `vigia/comprobador.py` | Una petición y su resultado |
+| `vigia/estado.py` | Cuándo empieza y cuándo acaba una caída |
+| `vigia/avisos.py` | La entrega por webhook |
+| `vigia/consultas.py` | El SQL del panel: P95, disponibilidad y serie de 24 horas |
+| `panel/` | El panel en React y sus pruebas |
+
+## Decisiones
+
+- **Un aviso no se pierde aunque se apague todo.** Se guarda en la misma transacción que la caída y se envía después, con reintentos cada vez más espaciados. Lo probé matando el proceso con el webhook apagado: al volver, llegaron todos y en orden. A cambio, uno puede llegar repetido, por eso cada aviso lleva un `id`.
+- **La cola tiene tope.** El planificador solo toma los chequeos que caben. Si los servicios van lentos, los chequeos se retrasan en vez de llenar la memoria.
+- **Se pueden arrancar varias copias.** Cada una toma monitores distintos con `FOR UPDATE SKIP LOCKED`, y un índice único impide que haya dos caídas abiertas del mismo servicio.
+- **El tiempo máximo es para la petición entera.** El de `httpx` es por operación: un servidor que mande un byte por segundo no lo agotaría nunca.
+- **Un fallo suelto no es una caída.** Hacen falta varios seguidos, pero la caída cuenta desde el primero.
+- **La disponibilidad mide tiempo caído, no chequeos fallidos.** Así no cambia si se cambia cada cuánto se comprueba. Los errores tampoco entran en el P95: un 503 instantáneo lo mejoraría.
+- **La web no puede modificar nada.** Los servicios se definen en un archivo que se revisa en Git, así que no hace falta usuario ni contraseña para proteger un formulario que no existe.
+
+## Pruebas
+
+45 pruebas en Python contra un PostgreSQL y servidores HTTP reales: respuestas gota a gota, dos copias a la vez, la base caída un momento, avisos que fallan. Y otras en un navegador que rompen el servicio de prueba y esperan a verlo en el panel, en ordenador y en móvil. GitHub Actions las pasa todas en cada cambio.
+
+## Límites
+
+- Vigila desde un solo sitio: si se cae su propia conexión, dará todo por caído.
+- Solo hace peticiones `GET`, sin cabeceras propias ni contraseñas.
+- El panel no tiene acceso con usuario. Enseña las direcciones vigiladas, así que no lo publiques en internet tal cual.
+- Solo avisa por webhook, no por correo.
