@@ -1,0 +1,228 @@
+:root {
+  --papel: #ffffff;
+  --linea: #e2e5ec;
+  --tinta: #171c2b;
+  --gris: #5b6478;
+  --serie: #257de0;
+  --mal: #bf2a20;
+  --bien: #17734a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 400 16px/1.5 'Geist Variable', system-ui, sans-serif;
+}
+
+h1,
+h2,
+p,
+ul,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+main {
+  max-width: 74rem;
+  margin: 0 auto;
+  padding: 3rem clamp(1.25rem, 4vw, 3rem) 4rem;
+}
+
+h1 {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.ayuda {
+  margin-top: 0.35rem;
+  color: var(--gris);
+}
+
+.mal {
+  color: var(--mal);
+}
+
+.bien {
+  color: var(--bien);
+}
+
+.monitores {
+  margin: 2rem 0 3rem;
+  list-style: none;
+}
+
+.monitores > li {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr) 11rem;
+  gap: 2rem;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--linea);
+}
+
+.quien {
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+}
+
+.estado,
+.url,
+dl,
+figcaption,
+.escala {
+  font-size: 0.9rem;
+}
+
+.url {
+  color: var(--gris);
+  overflow-wrap: anywhere;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  gap: 0.2rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+dt {
+  color: var(--gris);
+}
+
+dd {
+  text-align: right;
+}
+
+/* Gráfica */
+
+.grafica {
+  position: relative;
+  padding-top: 1.1rem;
+}
+
+.grafica svg {
+  display: block;
+  width: 100%;
+  height: 7rem;
+  touch-action: pan-y;
+}
+
+.escala {
+  position: absolute;
+  top: -0.35rem;
+  left: 0;
+  color: var(--gris);
+  font-size: 0.8rem;
+}
+
+.guia {
+  stroke: var(--linea);
+  vector-effect: non-scaling-stroke;
+}
+
+.linea {
+  fill: none;
+  stroke: var(--serie);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.fallo {
+  fill: var(--mal);
+}
+
+.cursor {
+  stroke: var(--gris);
+  vector-effect: non-scaling-stroke;
+}
+
+figcaption {
+  display: flex;
+  justify-content: space-between;
+  color: var(--gris);
+  font-size: 0.8rem;
+}
+
+.globo {
+  position: absolute;
+  top: 1.2rem;
+  display: grid;
+  margin-left: 0.6rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 4px;
+  background: var(--tinta);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.globo[data-lado='izquierda'] {
+  margin-left: -0.6rem;
+  transform: translateX(-100%);
+}
+
+/* Caídas */
+
+.tabla {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.65rem 1.5rem 0.65rem 0;
+  border-top: 1px solid var(--linea);
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+thead th {
+  border: 0;
+  color: var(--gris);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 860px) {
+  .monitores > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  dl {
+    grid-template-columns: repeat(3, auto);
+    grid-auto-flow: column;
+    grid-template-rows: auto auto;
+    justify-content: space-between;
+  }
+
+  dd {
+    text-align: left;
+  }
+}
