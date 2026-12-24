@@ -75,7 +75,7 @@ flowchart LR
 
 ## Pruebas
 
-45 pruebas en Python contra un PostgreSQL y servidores HTTP reales: respuestas gota a gota, dos copias a la vez, la base caída un momento, avisos que fallan. Y otras en un navegador que rompen el servicio de prueba y esperan a verlo en el panel, en ordenador y en móvil. GitHub Actions las pasa todas en cada cambio.
+Las de Python usan un PostgreSQL y servidores HTTP reales: respuestas gota a gota, dos copias a la vez, la base caída un momento, avisos que fallan. Las del navegador rompen el servicio de prueba y esperan a verlo en el panel, en ordenador y en móvil. GitHub Actions las pasa todas en cada cambio.
 
 ## Límites
 

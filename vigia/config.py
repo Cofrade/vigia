@@ -86,6 +86,11 @@ def _monitor(datos: dict) -> Monitor:
 
 
 def _comprobar_url(nombre: str, url: str) -> None:
-    partes = urlsplit(url)
-    if partes.scheme not in ("http", "https") or not partes.hostname:
+    try:
+        partes = urlsplit(url)
+        partes.port  # noqa: B018  Python no mira si el puerto es válido hasta que se pide
+        valida = partes.scheme in ("http", "https") and partes.hostname and " " not in url
+    except ValueError:  # un corchete sin cerrar o un puerto imposible
+        valida = False
+    if not valida:
         raise ConfigInvalida(f"{nombre}: «{url}» no es una dirección http o https")
