@@ -48,7 +48,22 @@ Arranca con `DEMO=false` para no cargar los datos inventados.
 
 ## Qué llega al webhook
 
-Un `POST` con un JSON. Este es el de una caída en la demo:
+Si la dirección es de **Discord** o de **Slack**, un mensaje para leer. Cada uno ve la hora de su país:
+
+> 🔴 **Pagos** se ha caído (23:26)<br>
+> Código 503 en vez de 200<br>
+> http://demo:9000/pagos
+
+> 🟢 **Pagos** vuelve a funcionar<br>
+> Ha estado caído 25 s
+
+Esa dirección es una contraseña: con ella, cualquiera puede escribir en tu canal. No la pongas en `vigia.toml`, que va a Git, sino en un archivo `.env`, que no se sube:
+
+```bash
+WEBHOOK_URL=https://discord.com/api/webhooks/...
+```
+
+A cualquier otra dirección, y a los flujos de Slack, un `POST` con un JSON. Este es el de una caída en la demo:
 
 ```json
 {

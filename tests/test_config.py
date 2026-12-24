@@ -40,9 +40,19 @@ def test_valores_por_defecto(tmp_path):
         (BASE.replace("ejemplo.es", "ejemplo.es:80a"), "api: .* no es una dirección"),
         (BASE.replace("ejemplo.es", "ejemplo .es"), "api: .* no es una dirección"),
         ('[[monitor]]\nnombre = "api"', "hacen falta nombre y url"),
-        ('[avisos]\nwebhook = "hola"\n' + BASE, "avisos: «hola»"),
+        ('[avisos]\nwebhook = "hola"\n' + BASE, "avisos: el webhook no es"),
+        ('[avisos]\nwebhook = "https://a.es\\n"\n' + BASE, "avisos: el webhook no es"),
     ],
 )
 def test_los_errores_dicen_que_esta_mal(tmp_path, texto, mensaje):
     with pytest.raises(ConfigInvalida, match=mensaje):
         leer(escribir(tmp_path, texto))
+
+
+def test_el_webhook_secreto_manda_sobre_el_del_archivo_y_no_sale_en_los_errores(tmp_path):
+    archivo = escribir(tmp_path, '[avisos]\nwebhook = "https://ejemplo.es/avisos"\n' + BASE)
+    assert leer(archivo, "https://discord.com/api/webhooks/1/abc").webhook.endswith("/1/abc")
+    assert leer(archivo, "").webhook == "https://ejemplo.es/avisos"
+    with pytest.raises(ConfigInvalida) as error:
+        leer(archivo, "discord.com/api/webhooks/1/abc")
+    assert "abc" not in str(error.value)

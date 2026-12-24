@@ -19,7 +19,8 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 @asynccontextmanager
 async def ciclo(app: FastAPI):
-    ajustes = config.leer(Path(os.environ.get("VIGIA_CONFIG", "vigia.toml")))
+    archivo = Path(os.environ.get("VIGIA_CONFIG", "vigia.toml"))
+    ajustes = config.leer(archivo, os.environ.get("WEBHOOK_URL"))
     async with asyncpg.create_pool(os.environ["DATABASE_URL"], min_size=2, max_size=10) as pool:
         await db.preparar(pool, ajustes)
         if os.environ.get("DEMO") == "true":

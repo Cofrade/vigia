@@ -17,12 +17,12 @@ async def test_de_la_caida_a_la_recuperacion(pool, servidor, tmp_path, monkeypat
     async with levantar() as buzon:
         archivo = tmp_path / "vigia.toml"
         archivo.write_text(
-            f'[avisos]\nwebhook = "{buzon.url}"\n'
             f'[[monitor]]\nnombre = "api"\nurl = "{servidor.url}"\ncada = 5\nfallos = 1\n',
             encoding="utf-8",
         )
         monkeypatch.setenv("VIGIA_CONFIG", str(archivo))
         monkeypatch.setenv("DATABASE_URL", URL_DB)
+        monkeypatch.setenv("WEBHOOK_URL", buzon.url)
         servidor.codigo = 500
 
         transporte = httpx.ASGITransport(app)

@@ -42,7 +42,8 @@ class Config:
     guardar_dias: int = 30
 
 
-def leer(ruta: Path) -> Config:
+def leer(ruta: Path, webhook: str | None = None) -> Config:
+    """El `webhook` que se pase manda sobre el del archivo, que va a Git y no guarda secretos."""
     try:
         datos = tomllib.loads(ruta.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -57,9 +58,10 @@ def leer(ruta: Path) -> Config:
     if repetidos := {n for n in nombres if nombres.count(n) > 1}:
         raise ConfigInvalida(f"Hay monitores con el mismo nombre: {', '.join(sorted(repetidos))}")
 
-    webhook = datos.get("avisos", {}).get("webhook")
-    if webhook:
-        _comprobar_url("avisos", webhook)
+    webhook = webhook or datos.get("avisos", {}).get("webhook")
+    if webhook and not _es_url(webhook):
+        # Sin enseñarla: la dirección de Discord o la de Slack es una contraseña.
+        raise ConfigInvalida("avisos: el webhook no es una dirección http o https")
     return Config(monitores, webhook, datos.get("guardar_dias", 30))
 
 
@@ -74,7 +76,8 @@ def _monitor(datos: dict) -> Monitor:
         raise ConfigInvalida(f"{nombre}: hacen falta nombre y url")
 
     m = Monitor(**datos)
-    _comprobar_url(nombre, m.url)
+    if not _es_url(m.url):
+        raise ConfigInvalida(f"{nombre}: «{m.url}» no es una dirección http o https")
     if m.cada < 5:
         raise ConfigInvalida(f"{nombre}: cada tiene que ser de 5 segundos o más")
     if not 0 < m.tiempo_max < m.cada:
@@ -85,12 +88,12 @@ def _monitor(datos: dict) -> Monitor:
     return m
 
 
-def _comprobar_url(nombre: str, url: str) -> None:
+def _es_url(url: str) -> bool:
     try:
         partes = urlsplit(url)
         partes.port  # noqa: B018  Python no mira si el puerto es válido hasta que se pide
-        valida = partes.scheme in ("http", "https") and partes.hostname and " " not in url
     except ValueError:  # un corchete sin cerrar o un puerto imposible
-        valida = False
-    if not valida:
-        raise ConfigInvalida(f"{nombre}: «{url}» no es una dirección http o https")
+        return False
+    if " " in url or not url.isprintable():  # urlsplit perdona un salto de línea; httpx, no
+        return False
+    return partes.scheme in ("http", "https") and bool(partes.hostname)

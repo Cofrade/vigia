@@ -3,6 +3,9 @@
 import hashlib
 import hmac
 import json
+from collections.abc import Mapping
+from datetime import timedelta
+from html import escape
 
 import asyncpg
 import httpx
@@ -23,14 +26,15 @@ async def enviar_siguiente(
     if aviso is None:
         return False
 
-    cuerpo = json.dumps(_mensaje(aviso), ensure_ascii=False).encode()
+    destino, mensaje = _preparar(webhook, aviso)
+    cuerpo = json.dumps(mensaje, ensure_ascii=False).encode()
     cabeceras = {"content-type": "application/json"}
     if secreto:
         # Quien lo recibe puede comprobar que viene de aquí y que nadie lo ha cambiado.
         cabeceras["x-vigia-firma"] = firmar(cuerpo, secreto)
     try:
         respuesta = await cliente.post(
-            webhook, content=cuerpo, headers=cabeceras, timeout=TIEMPO_MAX
+            destino, content=cuerpo, headers=cabeceras, timeout=TIEMPO_MAX
         )
         error = None if respuesta.is_success else f"El webhook respondió {respuesta.status_code}"
     except httpx.HTTPError as fallo:
@@ -76,8 +80,45 @@ async def _tomar(pool: asyncpg.Pool) -> asyncpg.Record | None:
     )  # fmt: skip
 
 
-def _mensaje(aviso: asyncpg.Record) -> dict:
-    mensaje = {
+def _preparar(webhook: str, aviso: asyncpg.Record) -> tuple[httpx.URL, dict]:
+    """A dónde y qué: a Discord y a Slack, una frase; a los demás, todos los datos."""
+    url = httpx.URL(webhook)
+    inicio = aviso["inicio"]
+    segundos = int(inicio.timestamp())  # con esto, los dos enseñan a cada uno la hora de su país
+    if f".{url.host}".endswith((".discord.com", ".discordapp.com")):
+        texto = _frase(aviso, "**", f"<t:{segundos}:t>")
+        # Sin wait, Discord contesta que sí aunque no haya guardado el mensaje. Y sin
+        # allowed_mentions, un servicio llamado @everyone avisaría a todo el servidor.
+        return url.copy_merge_params({"wait": "true"}), {
+            "content": texto,
+            "allowed_mentions": {"parse": []},
+        }
+    if url.host == "hooks.slack.com" and url.path.startswith("/services/"):
+        # Slack usa &, < y > para sus enlaces: los del texto hay que cambiarlos.
+        limpio = {k: escape(v, quote=False) if isinstance(v, str) else v for k, v in aviso.items()}
+        hora = f"<!date^{segundos}^{{time}}|{inicio:%H:%M} UTC>"
+        return url, {"text": _frase(limpio, "*", hora)}
+    return url, _datos(aviso)
+
+
+def _frase(aviso: Mapping, negrita: str, hora: str) -> str:
+    nombre = f"{negrita}{aviso['nombre']}{negrita}"
+    if aviso["tipo"] == "recuperacion":
+        duracion = _duracion(aviso["fin"] - aviso["inicio"])
+        return f"🟢 {nombre} vuelve a funcionar\nHa estado caído {duracion}"
+    return f"🔴 {nombre} se ha caído ({hora})\n{aviso['motivo']}\n<{aviso['url']}>"
+
+
+def _duracion(tiempo: timedelta) -> str:
+    minutos, segundos = divmod(round(tiempo.total_seconds()), 60)
+    horas, minutos = divmod(minutos, 60)
+    if horas:
+        return f"{horas} h {minutos} min"
+    return f"{minutos} min" if minutos else f"{segundos} s"
+
+
+def _datos(aviso: asyncpg.Record) -> dict:
+    datos = {
         "id": aviso["id"],  # para que quien lo recibe descarte repetidos
         "tipo": aviso["tipo"],
         "servicio": aviso["nombre"],
@@ -86,6 +127,6 @@ def _mensaje(aviso: asyncpg.Record) -> dict:
         "inicio": aviso["inicio"].isoformat(),
     }
     if aviso["tipo"] == "recuperacion":
-        mensaje["fin"] = aviso["fin"].isoformat()
-        mensaje["segundos_caido"] = round((aviso["fin"] - aviso["inicio"]).total_seconds())
-    return mensaje
+        datos["fin"] = aviso["fin"].isoformat()
+        datos["segundos_caido"] = round((aviso["fin"] - aviso["inicio"]).total_seconds())
+    return datos
