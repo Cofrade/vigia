@@ -105,7 +105,7 @@ flowchart LR
 - **La cola tiene tope.** El planificador solo toma los chequeos que caben. Si los servicios van lentos, los chequeos se retrasan en vez de llenar la memoria.
 - **Se pueden arrancar varias copias.** Cada una toma monitores distintos con `FOR UPDATE SKIP LOCKED`, y un índice único impide que haya dos caídas abiertas del mismo servicio.
 - **El tiempo máximo es para la petición entera.** El de `httpx` es por operación: un servidor que mande un byte por segundo no lo agotaría nunca.
-- **Un fallo suelto no es una caída.** Hacen falta varios seguidos, pero la caída cuenta desde el primero.
+- **Un fallo suelto no es una caída.** Hacen falta varios seguidos, pero la caída cuenta desde el primero. Si Vigía se para entre medias y se salta varios chequeos, ya no son seguidos: de ese rato no sabe nada y empieza a contar de nuevo.
 - **La disponibilidad mide tiempo caído, no chequeos fallidos.** Así no cambia si se cambia cada cuánto se comprueba. Los errores tampoco entran en el P95: un 503 instantáneo lo mejoraría.
 - **La web no puede modificar nada.** Los servicios se definen en un archivo que se revisa en Git, así que no hace falta usuario ni contraseña para proteger un formulario que no existe.
 

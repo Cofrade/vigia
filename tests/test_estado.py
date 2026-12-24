@@ -20,9 +20,9 @@ def mal(minuto: int) -> Resultado:
     return Resultado(INICIO + timedelta(minutes=minuto), motivo="Código 503 en vez de 200")
 
 
-async def pasar(pool, config, *resultados, avisar=True):
+async def pasar(pool, config, *resultados, avisar=True, vigila_desde=INICIO):
     for r in resultados:
-        await registrar(pool, config.monitores[0], r, avisar)
+        await registrar(pool, config.monitores[0], r, avisar, vigila_desde)
 
 
 async def tipos(pool) -> list[str]:
@@ -50,6 +50,56 @@ async def test_se_recupera_y_puede_volver_a_caer(pool, api_config):
         (4, None),
     ]
     assert await tipos(pool) == ["caida", "recuperacion", "caida"]
+
+
+async def test_un_paron_corta_la_racha(pool, api_config):
+    # Un fallo suelto a las 9:00, Vigía apagada ocho horas y otro fallo nada más volver.
+    vuelve = INICIO + timedelta(hours=8)
+    await pasar(pool, api_config, mal(0))
+    await pasar(pool, api_config, mal(480), vigila_desde=vuelve)
+    assert await tipos(pool) == []  # todavía es un fallo suelto
+
+    await pasar(pool, api_config, mal(481), vigila_desde=vuelve)
+    assert await pool.fetchval("SELECT inicio FROM caidas") == mal(480).fecha
+    assert await tipos(pool) == ["caida"]
+
+
+async def test_el_paron_corta_la_racha_aunque_se_haya_purgado_el_chequeo(pool, api_config):
+    await pasar(pool, api_config, mal(0))
+    await pool.execute("DELETE FROM chequeos")
+    await pasar(pool, api_config, mal(480), vigila_desde=INICIO + timedelta(hours=8))
+    assert await tipos(pool) == []
+
+
+async def test_purgar_el_chequeo_anterior_no_corta_la_racha(pool, api_config):
+    await pasar(pool, api_config, mal(0))
+    await pool.execute("DELETE FROM chequeos")
+    await pasar(pool, api_config, mal(480))  # sin parones entre medias
+    assert await tipos(pool) == ["caida"]
+
+
+@pytest.mark.parametrize(("minuto", "avisos"), [(3, ["caida"]), (4, [])])
+async def test_un_reinicio_rapido_no_corta_la_racha(pool, api_config, minuto, avisos):
+    # Toca cada minuto: hasta tres turnos se perdonan, con cuatro ya es un parón.
+    await pasar(pool, api_config, mal(0))
+    await pasar(pool, api_config, mal(minuto), vigila_desde=mal(minuto).fecha)
+    assert await tipos(pool) == avisos
+
+
+async def test_ir_con_retraso_no_corta_la_racha(pool, api_config):
+    # Toca cada minuto, pero hay tantos servicios sin responder que se tarda diez. Vigía no
+    # se ha parado: si esto no contara como caída, no avisaría cuando más falta hace.
+    await pasar(pool, api_config, mal(0), mal(10))
+    assert await pool.fetchval("SELECT inicio FROM caidas") == mal(0).fecha
+
+
+async def test_una_caida_ya_abierta_sigue_abierta_tras_un_paron(pool, api_config):
+    vuelve = INICIO + timedelta(hours=8)
+    await pasar(pool, api_config, mal(0), mal(1))
+    await pasar(pool, api_config, mal(480), mal(481), bien(482), vigila_desde=vuelve)
+    caidas = await pool.fetch("SELECT inicio, fin FROM caidas")
+    assert [tuple(c) for c in caidas] == [(mal(0).fecha, bien(482).fecha)]
+    assert await tipos(pool) == ["caida", "recuperacion"]
 
 
 async def test_dos_resultados_a_la_vez_no_abren_dos_caidas(pool, api_config):

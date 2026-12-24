@@ -1,6 +1,7 @@
 """La aplicación entera: configuración, motor, avisos y API, contra un servicio real."""
 
 import asyncio
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -52,7 +53,7 @@ async def test_salud_avisa_si_el_planificador_se_para(pool, api_config):
     app.state.pool, app.state.motor = pool, Motor(pool, api_config)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://v") as web:
         assert (await web.get("/salud")).status_code == 200
-        app.state.motor.ultimo_latido -= 60
+        app.state.motor.ultimo_latido -= timedelta(seconds=60)
         assert (await web.get("/salud")).status_code == 503
 
 

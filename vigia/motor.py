@@ -8,9 +8,8 @@ servicios tardan, los chequeos se retrasan en vez de amontonarse en memoria.
 
 import asyncio
 import logging
-import time
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import asyncpg
 import httpx
@@ -22,6 +21,7 @@ from vigia.config import Config
 log = logging.getLogger("vigia")
 
 TRABAJADORES = 20
+PARON = timedelta(seconds=15)  # sin planificar durante este tiempo, no está vigilando
 
 
 class Motor:
@@ -31,12 +31,14 @@ class Motor:
         self.secreto = secreto
         self.monitores = {m.nombre: m for m in config.monitores}
         self.cola: asyncio.Queue[str] = asyncio.Queue(maxsize=TRABAJADORES * 2)
-        self.ultimo_latido = time.monotonic()
+        # Con la hora y no con time.monotonic(), que en Linux no corre si el equipo se suspende.
+        self.ultimo_latido = self.vigila_desde = datetime.now(UTC)
 
     @property
     def vivo(self) -> bool:
         """¿Quién vigila al vigía? /salud falla si el planificador lleva 15 s parado."""
-        return time.monotonic() - self.ultimo_latido < 15
+        # abs(): que el reloj se corrija hacia atrás también cuenta como un parón.
+        return abs(datetime.now(UTC) - self.ultimo_latido) < PARON
 
     async def correr(self) -> None:
         async with crear_cliente(TRABAJADORES + 1) as cliente, asyncio.TaskGroup() as tareas:
@@ -59,9 +61,13 @@ class Motor:
 
     async def planificar(self) -> None:
         huecos = self.cola.maxsize - self.cola.qsize()
-        for nombre in await self.tomar_pendientes(huecos):
+        pendientes = await self.tomar_pendientes(huecos)
+        # Se mira después de la consulta, que también puede quedarse esperando a la base.
+        if not self.vivo:  # vuelve de un parón: el equipo suspendido, la base caída...
+            self.vigila_desde = datetime.now(UTC)
+        for nombre in pendientes:
             self.cola.put_nowait(nombre)
-        self.ultimo_latido = time.monotonic()
+        self.ultimo_latido = datetime.now(UTC)
 
     async def tomar_pendientes(self, cuantos: int) -> list[str]:
         # SKIP LOCKED: con varias copias en marcha, cada una toma monitores distintos y
@@ -86,7 +92,9 @@ class Motor:
     async def trabajar(self, cliente: httpx.AsyncClient) -> None:
         monitor = self.monitores[await self.cola.get()]
         resultado = await comprobar(cliente, monitor)
-        await estado.registrar(self.pool, monitor, resultado, avisar=bool(self.config.webhook))
+        await estado.registrar(
+            self.pool, monitor, resultado, bool(self.config.webhook), self.vigila_desde
+        )
         if not resultado.ok:
             log.warning("%s: %s", monitor.nombre, resultado.motivo)
 
