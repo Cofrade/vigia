@@ -44,7 +44,41 @@ contiene = "ok"        # texto que tiene que aparecer
 fallos = 2             # fallos seguidos para darlo por caído
 ```
 
-Arranca con `DEMO=false` para no cargar los datos inventados. Con `WEBHOOK_SECRETO`, cada aviso va firmado en la cabecera `X-Vigia-Firma` (HMAC-SHA256).
+Arranca con `DEMO=false` para no cargar los datos inventados.
+
+## Qué llega al webhook
+
+Un `POST` con un JSON. Este es el de una caída en la demo:
+
+```json
+{
+  "id": 5,
+  "tipo": "caida",
+  "servicio": "Pagos",
+  "url": "http://demo:9000/pagos",
+  "motivo": "Código 503 en vez de 200",
+  "inicio": "2026-12-24T22:26:56.728781+00:00"
+}
+```
+
+Cuando el servicio vuelve, llega otro con la hora y los segundos que ha estado caído:
+
+```json
+{
+  "id": 6,
+  "tipo": "recuperacion",
+  "servicio": "Pagos",
+  "url": "http://demo:9000/pagos",
+  "motivo": "Código 503 en vez de 200",
+  "inicio": "2026-12-24T22:26:56.728781+00:00",
+  "fin": "2026-12-24T22:27:21.810654+00:00",
+  "segundos_caido": 25
+}
+```
+
+Las horas van en UTC. Responde con un código 2xx para darlo por recibido; si no, Vigía lo vuelve a intentar. Por eso un aviso puede llegar repetido: para descartarlo, mira si ya tienes ese `id`.
+
+Con `WEBHOOK_SECRETO`, cada aviso va firmado en la cabecera `X-Vigia-Firma` (HMAC-SHA256).
 
 ## Cómo está hecho
 
