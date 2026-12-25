@@ -1,0 +1,23 @@
+# La configuración de la demo: tres servicios de mentira y un buzón que recibe los avisos.
+
+[avisos]
+webhook = "http://demo:9000/avisos"
+
+[[monitor]]
+nombre = "Tienda"
+url = "http://demo:9000/tienda"
+cada = 5               # segundos entre chequeos
+
+[[monitor]]
+nombre = "Pagos"
+url = "http://demo:9000/pagos"
+cada = 5
+tiempo_max = 3         # segundos; si tarda más, cuenta como fallo
+fallos = 2             # fallos seguidos para darlo por caído
+contiene = "aceptado"  # la respuesta tiene que incluir este texto
+
+[[monitor]]
+nombre = "Buscador"
+url = "http://demo:9000/buscador"
+cada = 5
+lento = 2000           # milisegundos; una respuesta más lenta cuenta como fallo

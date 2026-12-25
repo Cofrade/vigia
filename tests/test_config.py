@@ -3,7 +3,9 @@ from pathlib import Path
 import pytest
 
 from vigia.config import ConfigInvalida, leer
+from vigia.semilla import LATENCIA
 
+RAIZ = Path(__file__).parent.parent
 BASE = '[[monitor]]\nnombre = "api"\nurl = "https://ejemplo.es"\n'
 
 
@@ -14,8 +16,12 @@ def escribir(tmp_path: Path, texto: str) -> Path:
 
 
 def test_la_configuracion_del_repositorio_es_valida():
-    config = leer(Path(__file__).parent.parent / "vigia.toml")
-    assert [m.nombre for m in config.monitores] == ["Tienda", "Pagos", "Buscador"]
+    leer(RAIZ / "vigia.toml")
+
+
+def test_la_demo_vigila_los_servicios_que_tienen_datos_inventados():
+    config = leer(RAIZ / "demo" / "vigia.toml")
+    assert [m.nombre for m in config.monitores] == list(LATENCIA)
 
 
 def test_valores_por_defecto(tmp_path):

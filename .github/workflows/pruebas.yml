@@ -41,11 +41,14 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: panel/package-lock.json
-      - run: docker compose up --build --wait
+      - run: docker compose -f compose.demo.yaml up --build --wait
         working-directory: .
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: La instalación normal arranca y no ve las caídas de la demo
+        run: docker compose up --build --wait && curl -fs http://localhost:8080/api/panel | grep -q '"caidas":\[\]'
+        working-directory: .
       - if: failure()
-        run: docker compose logs
+        run: docker compose -f compose.demo.yaml logs; docker compose logs
         working-directory: .

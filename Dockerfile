@@ -13,6 +13,7 @@ RUN uv export --locked --no-dev --no-hashes -o requisitos.txt -q \
     && uv pip install --system --no-cache -r requisitos.txt
 COPY vigia vigia
 COPY demo demo
+# Compose monta el suyo encima. Se copia para que, al cambiarlo, `up --build` recree el contenedor.
 COPY vigia.toml .
 COPY --from=panel /srv/dist panel/dist
 

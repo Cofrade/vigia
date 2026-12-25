@@ -15,10 +15,10 @@ Solo hace falta Docker:
 ```bash
 git clone https://github.com/Cofrade/vigia.git
 cd vigia
-docker compose up --build
+docker compose -f compose.demo.yaml up --build
 ```
 
-Abre http://localhost:8080. Vienen tres servicios de mentira, con un día de datos inventados para que las gráficas no empiecen vacías. Rompe uno y mira qué pasa:
+Abre http://localhost:8090. Vienen tres servicios de mentira, con un día de datos inventados para que las gráficas no empiecen vacías. Rompe uno y mira qué pasa:
 
 ```bash
 curl -X POST http://localhost:9000/romper      # tumba Pagos
@@ -26,9 +26,11 @@ curl http://localhost:9000/avisos              # los avisos que ha recibido el w
 curl -X POST http://localhost:9000/arreglar    # lo levanta
 ```
 
+Cuando acabes, `docker compose -f compose.demo.yaml down -v` para la demo y borra sus datos.
+
 ## Vigilar tus servicios
 
-Se definen en [`vigia.toml`](vigia.toml):
+Añádelos a [`vigia.toml`](vigia.toml), que solo trae uno de ejemplo:
 
 ```toml
 [avisos]
@@ -44,7 +46,13 @@ contiene = "ok"        # texto que tiene que aparecer
 fallos = 2             # fallos seguidos para darlo por caído
 ```
 
-Arranca con `DEMO=false` para no cargar los datos inventados.
+Y arranca Vigía en http://localhost:8080. Repite la orden cada vez que cambies el archivo:
+
+```bash
+docker compose up --build --wait
+```
+
+Si no arranca, `docker compose logs vigia` dice por qué. La demo no estorba: tiene su puerto y su base de datos.
 
 ## Qué llega al webhook
 
@@ -62,6 +70,8 @@ Esa dirección es una contraseña: con ella, cualquiera puede escribir en tu can
 ```bash
 WEBHOOK_URL=https://discord.com/api/webhooks/...
 ```
+
+La demo también la usa: arráncala de nuevo, rompe Pagos y verás llegar el aviso a tu canal.
 
 A cualquier otra dirección, y a los flujos de Slack, un `POST` con un JSON. Este es el de una caída en la demo:
 

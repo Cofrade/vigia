@@ -1,0 +1,36 @@
+# La demo: lo mismo que compose.yaml, más tres servicios de mentira y un día de datos inventados.
+# Tiene su base de datos y su puerto, así que puede estar en marcha a la vez que tu instalación.
+name: vigia-demo
+
+services:
+  db:
+    extends:
+      file: compose.yaml
+      service: db
+
+  vigia:
+    extends:
+      file: compose.yaml
+      service: vigia
+    environment:
+      DEMO: "true"
+    volumes:
+      - ./demo/vigia.toml:/srv/vigia.toml:ro
+    ports: !override # sin esto, se sumaría al 8080 en vez de sustituirlo
+      - 127.0.0.1:8090:8080
+    depends_on:
+      demo:
+        condition: service_healthy
+
+  demo:
+    build: .
+    command: uvicorn demo.servicio:app --host 0.0.0.0 --port 9000 --no-access-log
+    ports:
+      - 127.0.0.1:9000:9000
+    healthcheck:
+      test: python -c "import urllib.request as u; u.urlopen('http://localhost:9000/avisos')"
+      interval: 2s
+      retries: 20
+
+volumes:
+  datos:

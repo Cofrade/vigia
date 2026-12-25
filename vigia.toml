@@ -1,24 +1,8 @@
-# Qué se vigila y a quién se avisa. Se lee al arrancar.
-# Esta configuración usa los servicios de prueba de la carpeta demo/.
+# Qué se vigila y a quién se avisa. Se lee al arrancar. Más opciones, en el README.
 
-[avisos]
-webhook = "http://demo:9000/avisos"
-
+# De ejemplo, tu conexión: si cae a la vez que tus servicios, el problema no es de ellos.
 [[monitor]]
-nombre = "Tienda"
-url = "http://demo:9000/tienda"
-cada = 5               # segundos entre chequeos
-
-[[monitor]]
-nombre = "Pagos"
-url = "http://demo:9000/pagos"
-cada = 5
-tiempo_max = 3         # segundos; si tarda más, cuenta como fallo
-fallos = 2             # fallos seguidos para darlo por caído
-contiene = "aceptado"  # la respuesta tiene que incluir este texto
-
-[[monitor]]
-nombre = "Buscador"
-url = "http://demo:9000/buscador"
-cada = 5
-lento = 2000           # milisegundos; una respuesta más lenta cuenta como fallo
+nombre = "Internet"
+url = "https://www.google.com/generate_204"
+codigo = 204           # la respuesta que se espera; si no se pone, 200
+cada = 60              # segundos entre chequeos

@@ -18,7 +18,6 @@ services:
       DATABASE_URL: postgresql://vigia:vigia@db:5432/vigia
       WEBHOOK_URL: ${WEBHOOK_URL:-}
       WEBHOOK_SECRETO: ${WEBHOOK_SECRETO:-}
-      DEMO: ${DEMO:-true}
     volumes:
       - ./vigia.toml:/srv/vigia.toml:ro
     ports:
@@ -26,25 +25,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      demo:
-        condition: service_healthy
     healthcheck:
       test: python -c "import urllib.request as u; u.urlopen('http://localhost:8080/salud')"
       interval: 5s
       start_period: 20s
       retries: 6
     restart: unless-stopped
-
-  # Servicios de mentira para probarlo. Quítalo cuando vigiles los tuyos.
-  demo:
-    build: .
-    command: uvicorn demo.servicio:app --host 0.0.0.0 --port 9000 --no-access-log
-    ports:
-      - 127.0.0.1:9000:9000
-    healthcheck:
-      test: python -c "import urllib.request as u; u.urlopen('http://localhost:9000/avisos')"
-      interval: 2s
-      retries: 20
 
 volumes:
   datos:
